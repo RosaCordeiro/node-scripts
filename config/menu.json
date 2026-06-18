@@ -1,0 +1,42 @@
+{
+    "menus": [
+        {
+            "titulo": "Estoque",
+            "icon": "📦",
+            "submenus": [
+                {
+                    "titulo": "Verifica Falha Transferência SAP",
+                    "rota": "/verificaFalhasTransferenciaSAPView",
+                    "view": "verifica-falhas-transferencia-sap"
+                }
+            ]
+        },
+        {
+            "titulo": "Ferramentas",
+            "icon": "🛠",
+            "submenus": [
+                {
+                    "titulo": "Processar Excel",
+                    "rota": "/excel",
+                    "view": "excel"
+                },
+                {
+                    "titulo": "Gerar SQL",
+                    "rota": "/sql",
+                    "view": "sql"
+                }
+            ]
+        },
+        {
+            "titulo": "SAP",
+            "icon": "📦",
+            "submenus": [
+                {
+                    "titulo": "Parser de mensagens",
+                    "rota": "/sap-parser",
+                    "view": "sap-parser"
+                }
+            ]
+        }
+    ]
+}

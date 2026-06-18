@@ -11,7 +11,7 @@ interface LoggerOptions {
     fileName?: string;
     pretty?: boolean;
     maxSize?: `${number}B` | `${number}K` | `${number}M` | `${number}G`;
-    rotateInterval?: `${number}M` | `${number}d` | `${number}h` | `${number}m` | `${number}s`;
+    rotateInterval?: `${number}M` | `${number}d`;
     maxFiles?: number;
 }
 

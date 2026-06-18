@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Verificar Falhas SAP</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- LIB EXCEL -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+</head>
+
+<body class="bg-gray-100">
+
+    <div class="max-w-6xl mx-auto mt-10 bg-white p-8 rounded shadow">
+
+        <h1 class="text-2xl font-bold mb-6">
+            Verificar Falhas Transferência SAP
+        </h1>
+
+        <!-- DATA -->
+
+        <div class="mb-6">
+
+            <label class="block font-semibold mb-2">
+                Data referência
+            </label>
+
+            <input type="date" id="data" value="<%= new Date().toISOString().split('T')[0] %>"
+                class="border p-2 rounded" />
+
+        </div>
+
+        <!-- UPLOAD -->
+
+        <div class="mb-6">
+
+            <label class="block font-semibold mb-2">
+                Planilha SAP
+            </label>
+
+            <input type="file" id="arquivo" accept=".xls,.xlsx" class="border p-2 rounded" />
+
+        </div>
+
+        <button onclick="lerExcel()" class="bg-blue-600 text-white px-4 py-2 rounded">
+            Processar planilha
+        </button>
+
+        <!-- RESULTADO -->
+
+        <div class="mt-8">
+
+            <h2 class="text-xl font-semibold mb-4">
+                Dados extraídos
+            </h2>
+
+            <div id="resultado"></div>
+
+        </div>
+
+    </div>
+
+    <script>
+        async function consultarSaldo(dhReferencia, cdProdutoSAP, deposito) {
+
+            const response = await fetch(
+                `/estoque/verificaFalhasTransferenciaSAP?dhReferencia=${dhReferencia}&cdProdutoSAP=${cdProdutoSAP}&deposito=${deposito}`
+            )
+
+            const data = await response.json()
+
+            return data
+        }
+
+        function gerarComandosMovimentacao(dados) {
+
+            let comando = ""
+
+            if (dados.saldoMaterialSeg > dados.quantidade) {
+                const diferenca = dados.saldoMaterialSeg - dados.quantidade
+
+                comando = `insert into #mov select newid(), ${dados.material}, ${dados.quantidade}, '0002', 'TRA'\n`
+            }
+
+            return comando
+
+        }
+
+        async function lerExcel() {
+
+            const file = document.getElementById("arquivo").files[0]
+
+            if (!file) {
+                alert("Selecione um arquivo")
+                return
+            }
+
+            const data = await file.arrayBuffer()
+
+            const workbook = XLSX.read(data)
+
+            const sheet = workbook.Sheets[workbook.SheetNames[0]]
+
+            const json = XLSX.utils.sheet_to_json(sheet)
+
+            const dados = await extrairDados(json)
+
+            const dadosAgrupados = agruparDados(dados)
+
+            renderTabela(dadosAgrupados)
+
+        }
+
+        function agruparDados(lista) {
+
+            const mapa = {}
+
+            lista.forEach(item => {
+
+                const chave = `${item.material}_${item.deposito}`
+
+                if (!mapa[chave]) {
+                    mapa[chave] = {
+                        material: item.material,
+                        deposito: item.deposito,
+                        quantidade: 0,
+                        saldoMaterialTra: item.saldoMaterialTra,
+                        saldoMaterialSeg: item.saldoMaterialSeg,
+                        comando: gerarComandosMovimentacao(item)
+                    }
+                }
+
+                mapa[chave].quantidade += item.quantidade
+
+            })
+
+            return Object.values(mapa)
+        }
+
+        async function extrairDados(linhas) {
+            const resultado = []
+
+            try {
+                const dhReferencia = document.getElementById("data").value
+
+                for (const row of linhas) {
+                    const mensagem = Object.values(row)[6]
+
+                    if (!mensagem) continue
+
+                    if (!mensagem.startsWith("Dpst")) continue
+
+                    const partes = mensagem.split(" ")
+
+                    const quantidade = parseInt(partes[5])
+
+                    const material = partes[8]
+                    const deposito = partes[10]
+
+                    const saldoMaterialTra = await consultarSaldo(new Date(dhReferencia + "T00:00:00"), material, 'TRA').then(res => {
+                        return res[0]?.qt_saldo ? res[0].qt_saldo : 0
+                    })
+
+                    const saldoMaterialSeg = await consultarSaldo(new Date(dhReferencia + "T00:00:00"), material, '0002').then(res => {
+                        return res[0]?.qt_saldo ? res[0].qt_saldo : 0
+                    })
+
+                    resultado.push({
+                        material,
+                        quantidade,
+                        deposito,
+                        saldoMaterialTra,
+                        saldoMaterialSeg
+                    })
+                }
+            } catch (error) {
+                alert("Ocorreu um erro ao processar a planilha. Verifique o console para mais detalhes.")
+                return []
+            }
+
+            return resultado
+        }
+
+        function mensagemParaJSON(mensagem) {
+
+            if (!mensagem.startsWith("Dpst")) {
+                return null
+            }
+
+            const regex = /em\s+(\d+)\s+UN\s+:\s+(\d+)\s+\d+\s+(\w+)/
+
+            const match = mensagem.match(regex)
+
+            if (!match) {
+                return null
+            }
+
+            return {
+                material: match[2],
+                quantidade: Number(match[1]),
+                deposito: match[3]
+            }
+        }
+
+
+        function renderTabela(lista) {
+
+            let html = `
+    <table class="w-full border">
+    <thead class="bg-gray-200">
+    <tr>
+    <th class="border p-2">Material</th>
+    <th class="border p-2">Depósito</th>
+    <th class="border p-2">Quantidade</th>
+    <th class="border p-2">Saldo Material TRA</th>
+    <th class="border p-2">Saldo Material SEG</th>
+    <th class="border p-2">Comando Movimentação</th>
+    </tr>
+    </thead>
+    <tbody>
+    `
+
+            if (lista) {
+                lista.forEach(item => {
+
+                    html += `
+        <tr>
+        <td class="border p-2">${item.material}</td>
+        <td class="border p-2">${item.deposito}</td>
+        <td class="border p-2">${item.quantidade}</td>
+        <td class="border p-2">${item.saldoMaterialTra}</td>
+        <td class="border p-2">${item.saldoMaterialSeg}</td>
+        <td class="border p-2 font-mono text-sm whitespace-pre">${item.comando}</td>
+        </tr>
+        `
+
+                })
+            }
+
+            html += "</tbody></table>"
+
+            document.getElementById("resultado").innerHTML = html
+
+        }
+
+    </script>
+
+</body>
+
+</html>

@@ -7,9 +7,4 @@ services:
     volumes:
       - ./:/usr/app
     ports:
-      - "xxxx:xxxx"
-    logging:
-      driver: "fluentd"
-      options:
-        fluentd-address: ipfluentd:portafluentd
-        tag: api-modelo.logs
+      - "3099:3099"

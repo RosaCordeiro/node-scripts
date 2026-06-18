@@ -23,6 +23,6 @@ RUN npm install
 
 COPY . /usr/src/app
 
-EXPOSE xxxx
+EXPOSE 3099
 
 CMD ["npm", "run", "start"]

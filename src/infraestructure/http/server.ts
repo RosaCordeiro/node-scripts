@@ -5,6 +5,8 @@ import express from "express"
 import "@/shared/container";
 import cors from 'cors';
 import { logger } from "@/shared/singletons/logger.singleton";
+import path from "path";
+import menu from "../../../config/menu.json"
 
 const app = express()
 
@@ -24,6 +26,16 @@ app.use((_, res, next) => {
 app.options('*', cors())
 
 app.use(router);
+
+app.set("view engine", "ejs")
+
+app.set("views", path.join(process.cwd(), "views"))
+
+app.locals.menu = menu.menus
+
+app.get("/", (req, res) => {
+    res.render("index.ejs")
+})
 
 const port = process.env.PORT
 
